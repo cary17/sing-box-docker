@@ -30,9 +30,11 @@ docker compose up -d
 docker compose -f docker-compose.ebpf.yml up -d
 ```
 
-只改 sing-box 配置后，用 `docker compose -f docker-compose.ebpf.yml restart sing-box` 切换；如果按文件内注释精简了 Compose 权限，请重新执行 `up -d` 使权限生效。
+只改 sing-box 配置时，用 `docker compose -f docker-compose.ebpf.yml restart sing-box` 切换；改动 Compose 权限（如取消注释项）时，需重新执行 `up -d`。
 
-默认配置同时提供两类模式所需的权限：保留宿主机 cgroup，并为 TC 提供 `SYS_ADMIN` 和可写的 `/proc/sys/net`。TC 会在所选网卡上挂接，也能修改宿主机网络参数；先在隔离网络中验证，不要与其他服务同时接管同一接口。若 AppArmor 等策略禁止挂载或写入，不要关闭宿主机安全策略来启动 TC。
+默认权限面向 `local=cgroup`，不执行 `/proc/sys/net` 重挂载。如果配置需要写入该目录（例如此前依赖这些权限的 TC 部署），且宿主机安全策略允许，请在 [eBPF Compose 文件](docker-compose.ebpf.yml) 中同时取消 `SYS_ADMIN` 和整个 `entrypoint` 块的注释。若 AppArmor 等策略禁止挂载或写入，不要关闭宿主机安全策略来启动 TC。
+
+TC 会在所选网卡上挂接，也能修改宿主机网络参数；先在隔离网络中验证，不要与其他服务同时接管同一接口。
 
 ## 构建
 

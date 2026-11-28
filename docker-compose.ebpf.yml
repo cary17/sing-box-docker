@@ -14,8 +14,8 @@ services:
       - NET_ADMIN
       - NET_RAW
       - PERFMON
-      # 不用 TC 时，可将 SYS_ADMIN 与下方整个 entrypoint 块一起注释掉。
-      - SYS_ADMIN
+      # 默认适配本地 cgroup 模式；仅当配置需写 /proc/sys/net 且宿主策略允许时，才与下方 entrypoint 块成对取消注释。
+      # - SYS_ADMIN
     security_opt:
       - no-new-privileges:true
     ulimits:
@@ -25,13 +25,13 @@ services:
     volumes:
       - ./conf:/etc/sing-box/
       - /run/dbus:/run/dbus:ro
-    # 仅 TC 需要写 /proc/sys/net：把 /proc/sys/net 重新挂载为可写，须与 SYS_ADMIN 同时启用/移除
-    entrypoint:
-      - /bin/sh
-      - -ec
-      - |
-        busybox mount --bind /proc/sys/net /proc/sys/net
-        busybox mount -o remount,bind,rw /proc/sys/net
-        exec sing-box "$$@"
-      - sing-box
+    # TC 需写 /proc/sys/net 时才启用：重新挂载为可写，须与 SYS_ADMIN 成对启用/移除。
+    # entrypoint:
+    #   - /bin/sh
+    #   - -ec
+    #   - |
+    #     busybox mount --bind /proc/sys/net /proc/sys/net
+    #     busybox mount -o remount,bind,rw /proc/sys/net
+    #     exec sing-box "$$@"
+    #   - sing-box
     command: [-D, /var/lib/sing-box, -C, /etc/sing-box/, run]
