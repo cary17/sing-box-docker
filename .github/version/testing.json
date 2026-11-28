@@ -1,12 +1,12 @@
 {
   "channel": "testing",
-  "version": "v1.15.0-alpha.14-reF1nd",
-  "published_at": "2026-11-27T21:01:45+08:00",
-  "built_at": "2026-11-27T21:08:23+08:00",
-  "docker_tag": "v1.15.0-alpha.14",
+  "version": "v1.15.0-alpha.15-reF1nd",
+  "published_at": "2026-11-28T17:09:02+08:00",
+  "built_at": "2026-11-28T17:12:48+08:00",
+  "docker_tag": "v1.15.0-alpha.15",
   "source_branch": "reF1nd-testing",
-  "source_commit": "cd36ee30ef4c0bebe236cff8d89157bbbc2409cb",
+  "source_commit": "9a4ee7e6bdd918bcd6faedf64ce468a78dc87321",
   "dockerfile_sha256": "2c2e955afa2b99fb9c709907f22e1a5796624216b9f000eb54a93d8743fedd36",
-  "ghcr_digest": "sha256:3fa98c0a844c6a9ac84e1c3fa6fa2c999c2ab7c1b198b8a02a04c8d72a78c42f",
-  "dockerhub_digest": "sha256:cc97d25e6a44c726b5b7a8688f4d9214a039acfe73a26b5e9b660d01897136de"
+  "ghcr_digest": "sha256:d6a13d35547b6fa109674dc254915db9ebbb8e0a7335db61fbc5f9b2fcb55066",
+  "dockerhub_digest": "sha256:e20096a88b9e2d5f42d205c10dc773cf08d6b3681bba0cf00d6850c7cb1ae6cd"
 }
