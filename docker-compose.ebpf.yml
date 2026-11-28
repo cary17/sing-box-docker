@@ -5,6 +5,7 @@ services:
     container_name: sing-box
     restart: unless-stopped
     network_mode: "host"
+    # 接管宿主机 cgroup 时保留 host；仅用 TC 可改为 cgroup: private。
     cgroup: host
     environment:
       TZ: Asia/Shanghai
@@ -13,6 +14,8 @@ services:
       - NET_ADMIN
       - NET_RAW
       - PERFMON
+      # 不用 TC 时，可将 SYS_ADMIN 与下方整个 entrypoint 块一起注释掉。
+      - SYS_ADMIN
     security_opt:
       - no-new-privileges:true
     ulimits:
@@ -22,4 +25,13 @@ services:
     volumes:
       - ./conf:/etc/sing-box/
       - /run/dbus:/run/dbus:ro
-    command: -D /var/lib/sing-box -C /etc/sing-box/ run
+    # 仅 TC 需要写 /proc/sys/net：把 /proc/sys/net 重新挂载为可写，须与 SYS_ADMIN 同时启用/移除
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        busybox mount --bind /proc/sys/net /proc/sys/net
+        busybox mount -o remount,bind,rw /proc/sys/net
+        exec sing-box "$$@"
+      - sing-box
+    command: [-D, /var/lib/sing-box, -C, /etc/sing-box/, run]

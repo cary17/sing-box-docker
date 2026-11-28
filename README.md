@@ -22,6 +22,18 @@ docker compose up -d
 
 如需保留该目录的数据，请在升级或重建前备份，为 `/var/lib/sing-box` 添加卷或绑定挂载，再将备份恢复到挂载的存储。若旧版使用了 `sing-box-data` 命名卷，确认迁移成功前不要删除旧卷或运行 `docker compose down -v`。
 
+### eBPF
+
+`docker-compose.ebpf.yml` 只启动一个 `sing-box` 服务，按 `conf/` 中的配置选择 cgroup 或 TC：
+
+```bash
+docker compose -f docker-compose.ebpf.yml up -d
+```
+
+只改 sing-box 配置后，用 `docker compose -f docker-compose.ebpf.yml restart sing-box` 切换；如果按文件内注释精简了 Compose 权限，请重新执行 `up -d` 使权限生效。
+
+默认配置同时提供两类模式所需的权限：保留宿主机 cgroup，并为 TC 提供 `SYS_ADMIN` 和可写的 `/proc/sys/net`。TC 会在所选网卡上挂接，也能修改宿主机网络参数；先在隔离网络中验证，不要与其他服务同时接管同一接口。若 AppArmor 等策略禁止挂载或写入，不要关闭宿主机安全策略来启动 TC。
+
 ## 构建
 
 在 GitHub Actions 手动构建，选择 `stable`、`testing` 或 `both`。
