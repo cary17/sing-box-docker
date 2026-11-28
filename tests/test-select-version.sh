@@ -79,12 +79,20 @@ expect_failure() {
   [[ ! -s "$TMP/output" && -s "$TMP/error" ]]
 }
 
-jq '.[0].published_at = "invalid-date"' "$TMP/no-revision.json" > "$TMP/bad-date.json"
-expect_failure stable "$TMP/bad-date.json" "$TMP/tags.json"
-jq '.[0].published_at = null | .[0].created_at = "2026-07-22T00:00:00Z"' \
+for timestamp in invalid-date tomorrow '2026-02-30T00:00:00Z' '2026-07-22T00:00:00+00:99' $'2026-07-22T00:00:00Z\n'; do
+  jq --arg timestamp "$timestamp" '.[0].published_at = $timestamp' "$TMP/no-revision.json" > "$TMP/bad-date.json"
+  expect_failure stable "$TMP/bad-date.json" "$TMP/tags.json"
+done
+jq '.[0].published_at = null | .[0].created_at = "2026-07-22T02:00:00+02:00"' \
   "$TMP/no-revision.json" > "$TMP/created-at.json"
 CREATED_AT="$(bash "$SCRIPT" stable "$TMP/created-at.json")"
 [[ "$(jq -r '.published_at' <<< "$CREATED_AT")" == '2026-07-22T08:00:00+08:00' ]]
+
+jq '. + [{tag_name: "v1.14.0-dev.99-reF1nd", draft: false, prerelease: true,
+  published_at: "2026-07-25T00:00:00Z"}]' "$TMP/releases.json" > "$TMP/unknown-prerelease.json"
+expect_failure testing "$TMP/unknown-prerelease.json"
+grep -Fq 'unsupported prerelease identifier: dev' "$TMP/error"
+expect_failure testing "$TMP/unknown-prerelease.json" '' '' now v1.14.0-dev.99-reF1nd
 
 jq '. + [{tag_name: "v99.0.0-reF1nd", draft: true, prerelease: false,
   published_at: null, created_at: null}]' "$TMP/no-revision.json" > "$TMP/draft.json"

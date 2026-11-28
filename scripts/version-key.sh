@@ -13,7 +13,7 @@ version_key() {
     alpha) prerelease_rank=1 ;;
     beta) prerelease_rank=2 ;;
     rc) prerelease_rank=3 ;;
-    *) prerelease_rank=0 ;;
+    *) printf 'unsupported prerelease identifier: %s\n' "${BASH_REMATCH[5]}" >&2; return 1 ;;
   esac
 
   for number in "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" \

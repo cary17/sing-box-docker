@@ -36,7 +36,13 @@ DIGEST="$(jq -er --arg name "$ASSET" '
 fetch "https://github.com/$REPO/releases/download/$VERSION/$ASSET" -o "$TMP/archive/release.tar.gz"
 printf '%s  %s\n' "${DIGEST#sha256:}" "$TMP/archive/release.tar.gz" | sha256sum -c -
 # Stream only the expected member; never unpack release paths into the build context.
-tar -xzOf "$TMP/archive/release.tar.gz" -- "${ASSET%.tar.gz}/sing-box" > "$TMP/binary/sing-box"
+MEMBER="${ASSET%.tar.gz}/sing-box"
+# GNU tar concatenates repeated members when streaming to stdout.
+LISTING="$(LC_ALL=C tar -tzv -f "$TMP/archive/release.tar.gz" --numeric-owner --no-recursion \
+  --quoting-style=escape --no-wildcards -- "$MEMBER")"
+[[ "$LISTING" != *$'\n'* && "$LISTING" == -*" $MEMBER" ]] \
+  || { echo "expected exactly one regular file '$MEMBER' in $ASSET" >&2; exit 1; }
+tar -xzOf "$TMP/archive/release.tar.gz" --no-recursion --no-wildcards -- "$MEMBER" > "$TMP/binary/sing-box"
 [[ -s "$TMP/binary/sing-box" ]] || { echo "empty binary in $ASSET" >&2; exit 1; }
 mkdir -p "$OUTPUT_DIR"
 install -m 0755 "$TMP/binary/sing-box" "$OUTPUT_DIR/sing-box-$ARCH"

@@ -9,25 +9,18 @@
 
 ## 使用
 
-将 sing-box 配置放入同目录的 `conf/`；旧版升级请先完成下方的数据迁移。
+将 sing-box 配置放入同目录的 `conf/`：
 
 ```bash
 mkdir -p conf
 docker compose up -d
 ```
 
-更新：`docker compose pull && docker compose up -d`。运行数据保存在 `sing-box-data` 命名卷；`docker compose down -v` 会删除数据卷。
+更新：`docker compose pull && docker compose up -d`。
 
-旧版数据迁移（确认成功前保留备份）：
+`conf/` 挂载到容器，重建时会保留。`/var/lib/sing-box` 默认未挂载，其内容会随容器重建丢失。自动下载的面板可重新下载，但 `experimental.cache_file` 启用后写入该目录的状态不会自动恢复。
 
-```bash
-docker compose stop
-docker cp sing-box:/var/lib/sing-box/. ./sing-box-data-backup
-docker compose pull
-docker compose create
-docker cp ./sing-box-data-backup/. sing-box:/var/lib/sing-box/
-docker compose start
-```
+如需保留该目录的数据，请在升级或重建前备份，为 `/var/lib/sing-box` 添加卷或绑定挂载，再将备份恢复到挂载的存储。若旧版使用了 `sing-box-data` 命名卷，确认迁移成功前不要删除旧卷或运行 `docker compose down -v`。
 
 ## 构建
 

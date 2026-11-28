@@ -10,14 +10,19 @@ DIGEST_DIR="${6:?missing digest directory}"
 SOURCE_VERSION="${7:?missing source version}"
 [[ "$CHANNEL" == stable || "$CHANNEL" == testing ]] || { echo "invalid channel: $CHANNEL" >&2; exit 1; }
 
+[[ -n "${GITHUB_OUTPUT:-}" ]] || { echo 'GITHUB_OUTPUT is not set' >&2; exit 1; }
+[[ -f "$GITHUB_OUTPUT" && -w "$GITHUB_OUTPUT" ]] || {
+  echo "GITHUB_OUTPUT is not a writable regular file: $GITHUB_OUTPUT" >&2
+  exit 1
+}
+
 SLUGS=(amd64 arm64)
-EXPECTED_PLATFORMS=(linux/amd64 linux/arm64)
 
 merge_registry() {
   local image="$1"
   local prefix="$2"
   local -a sources=()
-  local alias digest manifest actual platform manifest_digest
+  local alias digest manifest actual manifest_digest
 
   for alias in "${SLUGS[@]}"; do
     [[ -f "$DIGEST_DIR/$prefix-$alias" ]] || { echo "missing digest: $prefix-$alias" >&2; exit 1; }
@@ -31,17 +36,21 @@ merge_registry() {
   manifest_digest="sha256:$(printf '%s' "$manifest" | sha256sum | cut -d' ' -f1)" || return 1
   docker buildx imagetools create -t "${image}@${manifest_digest}" "${sources[@]}" >&2 || return 1
   manifest="$(docker buildx imagetools inspect "${image}@${manifest_digest}" --format '{{json .Manifest}}')" || return 1
-  # docker buildx 会把 linux/arm64 报告为 linux/arm64/v8；等价的 arm64 表示需正规化。
-  actual="$(jq -r '
-    .manifests[]
-    | select(.platform.os != "unknown")
-    | (.platform.os + "/" + .platform.architecture
-       + (if .platform.variant then "/" + .platform.variant else "" end))
-    | if . == "linux/arm64/v8" then "linux/arm64" else . end
+  # BuildKit 的 SBOM/provenance 描述符不是可运行的平台。
+  actual="$(jq -c '
+    [.manifests[]
+     | select(.platform.os != "unknown"
+              or .platform.architecture != "unknown"
+              or .annotations["vnd.docker.reference.type"] != "attestation-manifest")
+     | (.platform.os + "/" + .platform.architecture
+        + (if .platform.variant then "/" + .platform.variant else "" end))
+     | if . == "linux/arm64/v8" then "linux/arm64" else . end]
+    | sort
   ' <<< "$manifest")" || return 1
-  for platform in "${EXPECTED_PLATFORMS[@]}"; do
-    grep -qx "$platform" <<< "$actual" || { echo "missing platform: $image $platform" >&2; return 1; }
-  done
+  [[ "$actual" == '["linux/amd64","linux/arm64"]' ]] || {
+    echo "platform list mismatch for $image: expected [linux/amd64, linux/arm64], got $actual" >&2
+    return 1
+  }
   digest="$(jq -er '.digest' <<< "$manifest")" || return 1
   [[ "$digest" == "$manifest_digest" ]] || { echo "invalid manifest digest: $image" >&2; return 1; }
   printf '%s\n' "$digest"
@@ -70,6 +79,11 @@ verify_image "$GHCR_IMAGE" "$GHCR_DIGEST"
 verify_image "$DOCKERHUB_IMAGE" "$DOCKERHUB_DIGEST"
 # Both registries must pass validation before any public tag changes.
 publish_registry "$GHCR_IMAGE" "$GHCR_DIGEST"
-publish_registry "$DOCKERHUB_IMAGE" "$DOCKERHUB_DIGEST"
+if ! publish_registry "$DOCKERHUB_IMAGE" "$DOCKERHUB_DIGEST"; then
+  printf '%s\n' \
+    "Docker Hub publish failed; GHCR publish already completed (ghcr_digest=$GHCR_DIGEST)." \
+    "Verify current Docker Hub tags of $DOCKERHUB_IMAGE against intended digest $DOCKERHUB_DIGEST." >&2
+  exit 1
+fi
 printf 'ghcr_digest=%s\ndockerhub_digest=%s\n' "$GHCR_DIGEST" "$DOCKERHUB_DIGEST" >> "$GITHUB_OUTPUT"
 printf 'GHCR digest: %s\nDocker Hub digest: %s\n' "$GHCR_DIGEST" "$DOCKERHUB_DIGEST"

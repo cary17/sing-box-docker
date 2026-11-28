@@ -63,9 +63,11 @@ release_rows="$(
     then . else error("invalid release record") end |
     .[] | '"${RELEASE_FILTER}"' | select(.tag_name | '"${RELEASE_TAG_FILTER}"') |
     select($requested == "" or .tag_name == $requested) |
-    if ((.published_at // .created_at) | type == "string" and length > 0)
-    then [.tag_name, (.published_at // .created_at)] | @tsv
-    else error("missing release timestamp") end
+    (.published_at // .created_at) as $timestamp |
+    if ($timestamp | type == "string" and
+      test("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])\\z"))
+    then [.tag_name, $timestamp] | @tsv
+    else error("invalid release timestamp") end
   ' "$RELEASES_JSON"
 )" || exit 1
 

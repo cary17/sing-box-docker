@@ -1,0 +1,26 @@
+name: Test repository
+
+on:
+  push:
+    branches: [testing]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run all repository tests
+        shell: bash
+        run: |
+          status=0
+          for test in tests/test-*.sh; do
+            printf '\n==> %s\n' "$test"
+            bash "$test" || status=1
+          done
+          exit "$status"

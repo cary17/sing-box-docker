@@ -62,7 +62,7 @@ if bash "$SCRIPT" "$TEST_VERSION" "$arch" "$output" >/dev/null 2>&1; then
   echo 'existing binary was overwritten' >&2; exit 1
 fi
 
-for failure in api missing digest download checksum archive empty; do
+for failure in api missing digest download checksum archive empty duplicate directory; do
   export MOCK_FAILURE="$failure"
   case "$failure" in
     archive) tar -czf "$TMP/invalid.tar.gz" --files-from /dev/null;;
@@ -70,8 +70,16 @@ for failure in api missing digest download checksum archive empty; do
       : > "$TMP/fixtures/$TEST_ASSET/sing-box"
       tar -czf "$TMP/invalid.tar.gz" -C "$TMP/fixtures" "$TEST_ASSET/sing-box"
       ;;
+    duplicate)
+      printf 'release binary: %s\n' "$TEST_ASSET" > "$TMP/fixtures/$TEST_ASSET/sing-box"
+      tar -czf "$TMP/invalid.tar.gz" -C "$TMP/fixtures" "$TEST_ASSET/sing-box" "$TEST_ASSET/sing-box"
+      ;;
+    directory)
+      mkdir -p "$TMP/dirfix/$TEST_ASSET/sing-box"
+      tar -czf "$TMP/invalid.tar.gz" -C "$TMP/dirfix" "$TEST_ASSET/sing-box"
+      ;;
   esac
-  if [[ "$failure" == archive || "$failure" == empty ]]; then
+  if [[ "$failure" != api && "$failure" != missing && "$failure" != digest && "$failure" != download && "$failure" != checksum ]]; then
     export TEST_ARCHIVE="$TMP/invalid.tar.gz"
     TEST_DIGEST="sha256:$(sha256sum "$TEST_ARCHIVE" | cut -d' ' -f1)"
   fi

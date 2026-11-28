@@ -38,8 +38,12 @@ if [[ "$*" == *"imagetools inspect"* ]]; then
   jq --arg failure "$failure" --arg digest "$MANIFEST_DIGEST" \
     --arg arm64_variant "${MOCK_ARM64_VARIANT:-}" '
     .digest = $digest
-    | if $failure == "platform" then .manifests |= .[:1] else . end
-    | if $failure == "mismatch" then .digest = ("sha256:" + ("0" * 64)) else . end
+    | if $failure == "platform" then .manifests |= .[:1]
+      elif $failure == "duplicate" then .manifests += [.manifests[0]]
+      elif $failure == "extra" then .manifests += [{platform: {os: "windows", architecture: "amd64"}}]
+      elif $failure == "unknown" then .manifests += [{platform: {os: "unknown", architecture: "unknown"}}]
+      elif $failure == "mismatch" then .digest = ("sha256:" + ("0" * 64))
+      else . end
     | if $arm64_variant != "" then .manifests |= map(if .platform.architecture == "arm64" then .platform.variant = $arm64_variant else . end) else . end
   ' <<< "$MERGED_MANIFEST"
 fi
@@ -49,9 +53,11 @@ chmod +x "$TMP/docker"
 export PATH="$TMP:$PATH"
 export MOCK_LOG="$TMP/docker.log"
 export GITHUB_OUTPUT="$TMP/output"
+: > "$GITHUB_OUTPUT"
 export MERGED_MANIFEST='{"manifests":[
 {"platform":{"os":"linux","architecture":"amd64"}},
-{"platform":{"os":"linux","architecture":"arm64"}}
+{"platform":{"os":"linux","architecture":"arm64"}},
+{"platform":{"os":"unknown","architecture":"unknown"},"annotations":{"vnd.docker.reference.type":"attestation-manifest"}}
 ]}'
 MANIFEST_DIGEST="sha256:$(printf '%s' "$MERGED_MANIFEST" | sha256sum | cut -d' ' -f1)"
 export MANIFEST_DIGEST
@@ -103,26 +109,40 @@ if grep -Eq -- '-t [^ ]+:(latest|stable|testing)( |$)' "$MOCK_LOG"; then
   echo 'historical-version build changed a floating tag' >&2; exit 1
 fi
 
+MERGE_STABLE=(bash "$ROOT/scripts/merge-channel-manifests.sh" stable v1.2.3
+  ghcr.test/sing-box docker.test/sing-box 'latest,stable' "$TMP/digests" 1.2.3)
+
 # Validation failures must not publish either registry; publication failures must
 # still fail the step and leave version-record outputs unwritten.
-for failure in stage inspect platform mismatch run version publish; do
+for failure in stage inspect platform duplicate extra unknown mismatch run version publish; do
   : > "$MOCK_LOG"
   : > "$GITHUB_OUTPUT"
   export MOCK_FAILURE="$failure"
-  if bash "$ROOT/scripts/merge-channel-manifests.sh" stable v1.2.3 ghcr.test/sing-box docker.test/sing-box latest,stable "$TMP/digests" 1.2.3 >"$TMP/stdout" 2>"$TMP/stderr"; then
+  if "${MERGE_STABLE[@]}" >"$TMP/stdout" 2>"$TMP/stderr"; then
     echo "$failure failure unexpectedly passed" >&2
     exit 1
   fi
   [[ ! -s "$GITHUB_OUTPUT" ]]
-  if [[ "$failure" != publish ]] && grep 'imagetools create -t' "$MOCK_LOG" | grep -qvE ' -t [^ ]+@sha256:[0-9a-f]+ '; then
+  if [[ "$failure" == publish ]]; then
+    grep -Fq "GHCR publish already completed (ghcr_digest=$MANIFEST_DIGEST)" "$TMP/stderr"
+    grep -Fq "Docker Hub tags of docker.test/sing-box against intended digest $MANIFEST_DIGEST" "$TMP/stderr"
+  elif grep 'imagetools create -t' "$MOCK_LOG" | grep -qvE ' -t [^ ]+@sha256:[0-9a-f]+ '; then
     echo "public tag changed before $failure validation" >&2
     exit 1
   fi
 done
 unset MOCK_FAILURE
 
+: > "$MOCK_LOG"
+if env -u GITHUB_OUTPUT "${MERGE_STABLE[@]}" >/dev/null 2>&1 ||
+   GITHUB_OUTPUT="$TMP" "${MERGE_STABLE[@]}" >/dev/null 2>&1; then
+  echo 'unusable GITHUB_OUTPUT unexpectedly passed' >&2
+  exit 1
+fi
+[[ ! -s "$MOCK_LOG" ]] || { echo 'docker invoked before GITHUB_OUTPUT validation' >&2; exit 1; }
+
 rm "$TMP/digests/ghcr-arm64"
-if bash "$ROOT/scripts/merge-channel-manifests.sh" stable v1.2.3 ghcr.test/sing-box docker.test/sing-box latest,stable "$TMP/digests" 1.2.3 >/dev/null 2>&1; then
+if "${MERGE_STABLE[@]}" >/dev/null 2>&1; then
   echo 'missing digest unexpectedly passed' >&2
   exit 1
 fi
