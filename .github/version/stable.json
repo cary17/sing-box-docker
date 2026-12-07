@@ -1,12 +1,12 @@
 {
   "channel": "stable",
-  "version": "v1.14.7-reF1nd",
-  "published_at": "2026-12-03T22:56:23+08:00",
-  "built_at": "2026-12-03T23:03:10+08:00",
-  "docker_tag": "v1.14.7",
+  "version": "v1.14.8-reF1nd",
+  "published_at": "2026-12-07T18:18:28+08:00",
+  "built_at": "2026-12-07T18:23:28+08:00",
+  "docker_tag": "v1.14.8",
   "source_branch": "reF1nd-stable",
-  "source_commit": "e206853d1d7439d988181725c4fcb879dd9a0255",
+  "source_commit": "2a5623588695822e24b49c75913a0bac405e2bd5",
   "dockerfile_sha256": "2c2e955afa2b99fb9c709907f22e1a5796624216b9f000eb54a93d8743fedd36",
-  "ghcr_digest": "sha256:78b4bc0a00e976982d07fc290c570866b4fcbc4cab9bf5fa3e83ac806229e379",
-  "dockerhub_digest": "sha256:65eb1c584b5bef25cabf203efe8ff0510ffadf133f32cb796d8f6c9fa9e5d7f8"
+  "ghcr_digest": "sha256:11b2f9bdec7678868c936e681ea5b74170a47b4418f9aa3f49ae1d274037ba4b",
+  "dockerhub_digest": "sha256:664174beffffc8dea8fd857acc302301abaefe0d1bd0f0f2d3b7223136bb4e4f"
 }
